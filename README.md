@@ -16,3 +16,10 @@ node --check /tmp/light_mod.mjs
 ```
 
 See `files/workflow.md` for the full pipeline.
+
+## View the finished short
+The Light Thief is published at:
+https://the-light-thief-short-4qiwne-preview.freebuff.site
+
+## Note about large finished files
+The finished `files/fight.html`, `files/story.html`, `files/light.html` and `files/voice/light_voice.mp3` are large (they embed a base64 font and audio). They are kept in the chat's files folder as a ZIP (`freebuff-shorts.zip`) instead of in this repo, to keep the repo small. The editable source is in `files/build/` and `files/tools/`. Regenerate the finished HTML with the assemble script above.
