@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>The Light Thief — a short in three.js</title>
+<style>
+  @font-face{font-family:'Press Start 2P';font-style:normal;font-weight:400;font-display:swap;src:url(__FONT_B64__) format('truetype');}
+  html,body{margin:0;height:100%;background:#04060f;overflow:hidden;font-family:'Press Start 2P',ui-monospace,monospace}
+  #stage{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:radial-gradient(ellipse at 50% 40%,#0a1226 0%,#04060f 70%)}
+  #frame{position:relative;width:min(100vw,56.25vh);height:min(177.78vw,100vh);max-height:100vh;overflow:hidden;background:#000;box-shadow:0 0 70px rgba(80,160,255,.16),0 0 160px rgba(255,150,60,.08)}
+  canvas{display:block;width:100%;height:100%;image-rendering:pixelated;image-rendering:crisp-edges}
+  .vignette{position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 46%,rgba(0,0,0,0) 38%,rgba(2,4,12,.68) 100%);z-index:4}
+  .bar{position:absolute;left:0;right:0;height:4.2%;background:#000;pointer-events:none;z-index:5}
+  .bar.top{top:0}.bar.bot{bottom:0}
+  #flash{position:absolute;inset:0;background:#ffe9c4;opacity:0;pointer-events:none;z-index:6}
+  #blink{position:absolute;inset:0;background:#02040c;opacity:0;pointer-events:none;z-index:6}
+  #fade{position:absolute;inset:0;background:#04060f;opacity:1;pointer-events:none;z-index:7}
+  #card{position:absolute;left:50%;top:9.5%;transform:translate(-50%,-1.2vh) scale(.86);width:88%;text-align:center;z-index:8;opacity:0;pointer-events:none;
+    font-size:clamp(11px,min(3.3vh,5.9vw),26px);line-height:1.65;color:#fff3d6;letter-spacing:.04em;
+    text-shadow:.22em .22em 0 #0a0d1c,0 0 .9em rgba(255,170,70,.55),0 0 .2em #000;transition:opacity .22s ease,transform .22s cubic-bezier(.2,1.5,.35,1)}
+  #card.show{opacity:1;transform:translate(-50%,0) scale(1)}
+  #card.hot{color:#ffd05a;text-shadow:.2em .2em 0 #3a1608,0 0 1em rgba(255,170,70,.7),0 0 .2em #000}
+  #banner{position:absolute;left:50%;top:15%;transform:translate(-50%,0) scale(.2);opacity:0;z-index:8;max-width:92%;padding:3.6% 4.6% 3.8%;text-align:center;pointer-events:none;white-space:nowrap;
+    background:linear-gradient(#1d1836 0%,#120e24 60%,#1a1334 100%);border:.42vh solid #e8b84a;
+    box-shadow:0 0 0 .26vh #120e24,0 0 0 .6vh #b8862f,0 .9vh 0 rgba(0,0,0,.55),0 0 3.4vh rgba(255,190,90,.4)}
+  #banner .main{font-size:clamp(12px,min(3.3vh,5.4vw),26px);color:#f4c558;letter-spacing:.05em;line-height:1.15;text-shadow:.2em .2em 0 #7a3d12,0 0 1.2em rgba(255,190,90,.6)}
+  #banner .sub{margin-top:1em;font-size:clamp(7px,min(1.5vh,2.7vw),11px);color:#f6efe2;letter-spacing:.08em;text-shadow:.14em .14em 0 #000}
+  #banner.show{animation:pop .66s cubic-bezier(.2,1.5,.35,1) forwards}
+  @keyframes pop{0%{opacity:0;transform:translate(-50%,-3vh) scale(.3)}55%{opacity:1;transform:translate(-50%,0) scale(1.12)}76%{transform:translate(-50%,0) scale(.95)}100%{opacity:1;transform:translate(-50%,0) scale(1)}}
+  #subtitle{position:absolute;left:50%;bottom:7.6%;transform:translate(-50%,.8vh);z-index:9;width:88%;text-align:center;opacity:0;transition:opacity .25s ease,transform .25s ease;pointer-events:none;
+    background:rgba(6,9,22,.8);border:.26vh solid rgba(232,184,74,.5);padding:1em 1.1em 1.05em;box-shadow:0 .6vh 1.8vh rgba(0,0,0,.55)}
+  #subtitle.show{opacity:1;transform:translate(-50%,0)}
+  #subtitle .line{font-size:clamp(8px,min(2.05vh,3.6vw),14px);line-height:1.8;color:#f6efe2;text-shadow:.14em .14em 0 #000}
+  #subtitle .line b{color:#ffd27a;font-weight:normal}
+  #endcard{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;z-index:9;opacity:0;pointer-events:none;text-align:center;gap:2.2vh;padding:0 8%}
+  #endcard .t1{font-size:clamp(17px,min(4.4vh,7.8vw),36px);color:#ffd05a;letter-spacing:.05em;text-shadow:.2em .2em 0 #5a2410,0 0 1.4em rgba(255,170,70,.5);line-height:1.45}
+  #endcard .t2{font-size:clamp(8px,min(1.5vh,2.7vw),12px);color:#9fb0d8;letter-spacing:.12em}
+  #sound{position:absolute;right:4%;bottom:5.4%;z-index:10;font-size:clamp(6px,min(1.25vh,2.2vw),9px);color:rgba(255,235,210,.8);letter-spacing:.06em;cursor:pointer;user-select:none;
+    background:rgba(8,10,24,.72);border:.2vh solid rgba(232,184,74,.5);padding:.7em .9em;font-family:inherit;display:none}
+  #sound.on{display:block}
+  #sound b{color:#ffd27a;font-weight:normal}
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="frame">
+    <canvas id="c"></canvas>
+    <div class="vignette"></div>
+    <div id="flash"></div>
+    <div id="blink"></div>
+    <div id="fade"></div>
+    <div id="card"></div>
+    <div id="banner"><div class="main">LEAVE A LIGHT ON</div><div class="sub">FOR WHOEVER COMES NEXT</div></div>
+    <div id="subtitle"></div>
+    <div id="endcard"><div class="t1">THE LIGHT<br>THIEF</div><div class="t2">ONE LIGHT AT A TIME</div></div>
+    <div class="bar top"></div>
+    <div class="bar bot"></div>
+    <div id="sound"><b>TAP</b> FOR MICHAEL'S VOICE &nbsp;·&nbsp; <b>R</b> REPLAY</div>
+  </div>
+</div>
+<audio id="vo" src="voice/light_voice.mp3" preload="auto"></audio>
+
+<script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+
+const W = 360, H = 640;
+const canvas = document.getElementById('c');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance' });
+renderer.setPixelRatio(1);
+renderer.setSize(W, H, false);
+renderer.shadowMap.enabled = true;
+renderer.shadowMap.type = THREE.PCFShadowMap;
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.12;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x070c1c);
+scene.fog = new THREE.FogExp2(0x0a1228, 0.026);
+const camera = new THREE.PerspectiveCamera(44, W / H, 0.1, 60);
+
+function texFrom(size, draw, pixel = true) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  draw(c.getContext('2d'), size);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = pixel ? THREE.NearestFilter : THREE.LinearFilter;
+  t.minFilter = THREE.LinearFilter;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+function radTex(size, stops) {
+  return texFrom(size, (g, s) => {
+    const gr = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    stops.forEach(([o, c]) => gr.addColorStop(o, c));
+    g.fillStyle = gr; g.fillRect(0, 0, s, s);
+  }, false);
+}
+const dotTex = radTex(32, [[0, 'rgba(255,255,255,1)'], [0.35, 'rgba(255,255,255,.85)'], [1, 'rgba(255,255,255,0)']]);
+const glowTex = radTex(128, [[0, 'rgba(255,255,255,1)'], [0.25, 'rgba(255,220,150,.75)'], [0.55, 'rgba(255,150,60,.28)'], [1, 'rgba(255,120,40,0)']]);
+const flashTex = radTex(128, [[0, 'rgba(255,255,255,1)'], [0.4, 'rgba(255,235,190,.9)'], [0.75, 'rgba(255,170,90,.35)'], [1, 'rgba(255,140,60,0)']]);
+
+// wet cobbles
+const wetTex = texFrom(128, (g, s) => {
+  g.fillStyle = '#0b1020'; g.fillRect(0, 0, s, s);
+  const cols = 5, rows = 5, w = s / cols, h = s / rows;
+  for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+    const off = (r % 2) ? w / 2 : 0;
+    const l = 16 + Math.random() * 10, hue = 220 + Math.random() * 20;
+    for (const dx of [0, -s]) {
+      const x = c * w + off + dx, y = r * h;
+      g.fillStyle = `hsl(${hue},${18 + Math.random() * 10}%,${l}%)`;
+      g.beginPath(); g.roundRect(x + 2, y + 2, w - 4, h - 4, 3); g.fill();
+      g.fillStyle = 'rgba(170,200,255,0.10)'; g.fillRect(x + 4, y + 3, w - 8, 2);
+      g.fillStyle = 'rgba(0,0,0,0.32)'; g.fillRect(x + 4, y + h - 6, w - 8, 3);
+    }
+  }
+});
+wetTex.repeat.set(4, 9);
+// dark blue brick
+const brickTex = texFrom(96, (g, s) => {
+  g.fillStyle = '#05070f'; g.fillRect(0, 0, s, s);
+  const rows = 6, bh = s / rows, bw = s / 3;
+  for (let r = 0; r < rows; r++) {
+    const off = (r % 2) ? bw / 2 : 0;
+    for (let c = -1; c < 4; c++) {
+      const x = c * bw + off, y = r * bh;
+      const l = 12 + Math.random() * 7;
+      g.fillStyle = `hsl(${222 + Math.random() * 16},${24 + Math.random() * 12}%,${l}%)`;
+      g.fillRect(x + 1.5, y + 1.5, bw - 3, bh - 3);
+      g.fillStyle = 'rgba(150,190,255,0.06)'; g.fillRect(x + 2, y + 2, bw - 4, 2);
+    }
+  }
+});
+function brickMat(rx, ry, tint) {
+  const t = brickTex.clone(); t.needsUpdate = true; t.repeat.set(rx, ry);
+  return new THREE.MeshStandardMaterial({ map: t, color: tint, roughness: 0.8, metalness: 0.08 });
+}
+const concreteMat = new THREE.MeshStandardMaterial({ color: 0x1b2440, roughness: 0.85 });
+const ironMat = new THREE.MeshStandardMaterial({ color: 0x18202e, roughness: 0.5, metalness: 0.7 });
+const woodMat = new THREE.MeshStandardMaterial({ color: 0x3a2c26, roughness: 0.9 });
+const box = (w, h, d, mat, x = 0, y = 0, z = 0, shadow = false) => {
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); m.position.set(x, y, z); if (shadow) m.castShadow = true; return m;
+};
+
+// lights
+scene.add(new THREE.HemisphereLight(0x4a66c8, 0x0a0c18, 1.3));
+const moon = new THREE.DirectionalLight(0x8fa8ff, 1.9);
+moon.position.set(3, 9, 5); moon.target.position.set(0, 0, -5); scene.add(moon.target);
+moon.castShadow = true; moon.shadow.mapSize.set(1024, 1024);
+moon.shadow.camera.left = -5; moon.shadow.camera.right = 5; moon.shadow.camera.top = 6; moon.shadow.camera.bottom = -5;
+moon.shadow.camera.near = 1; moon.shadow.camera.far = 24; moon.shadow.bias = -0.0016;
+scene.add(moon);
+const cyanL = new THREE.PointLight(0x3de0ff, 7, 7.5, 1.8); cyanL.position.set(-1.8, 3.3, -2.3); scene.add(cyanL);
+const pinkL = new THREE.PointLight(0xff3f9e, 8, 8.5, 1.8); pinkL.position.set(1.8, 3.7, -4.2); scene.add(pinkL);
+const lastLight = new THREE.PointLight(0xffa24a, 14, 6.5, 1.8); lastLight.position.set(1.95, 2.5, -7.25); scene.add(lastLight);
+const kidLight = new THREE.PointLight(0xffb060, 8, 4.6, 1.8); scene.add(kidLight);
+const carryLight = new THREE.PointLight(0xffb060, 0, 5.5, 1.8); scene.add(carryLight);
+const houseLight = new THREE.PointLight(0xffb45a, 0, 11, 1.7); houseLight.position.set(-0.1, 1.9, -9.2); scene.add(houseLight);
+const hitLight = new THREE.PointLight(0xffe2b0, 0, 6, 1.8); scene.add(hitLight);
